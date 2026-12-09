@@ -29,6 +29,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 
+	"github.com/darkuni/kicker-arcade-recomp/internal/achieve"
 	"github.com/darkuni/kicker-arcade-recomp/internal/assets"
 	"github.com/darkuni/kicker-arcade-recomp/internal/board"
 	"github.com/darkuni/kicker-arcade-recomp/internal/dipui"
@@ -57,6 +58,8 @@ type Cabinet struct {
 	pad    padTracker
 	ring   *ring
 	tr     *stats.Tracker
+	ach    *achieve.Engine
+	run    achRun // this game's achievement progress
 
 	lastDir  byte
 	prevDirs byte
@@ -266,6 +269,7 @@ func (a *Cabinet) Update() error {
 	a.b.RunFrame()
 	a.ring.write(a.b.DrainSamples())
 	a.tr.Frame()
+	a.updateAchievements()
 	a.frames++
 	if a.toastT > 0 {
 		a.toastT--
@@ -293,10 +297,12 @@ func (a *Cabinet) Draw(screen *ebiten.Image) {
 			stats.DrawPanels(a.land, a.tr)
 		}
 		a.dip.DrawButton(a.land, DipButton, a.hoverBtn, a.tr.Active)
+		a.drawAchievements(a.land, true)
 		img = a.land
 	default:
 		a.b.Render(a.gfx, a.raw)
 		board.Rotate(a.raw, a.up)
+		a.drawAchievements(a.up, false)
 		img = a.up
 	}
 	if a.toastT > 0 {
@@ -496,6 +502,7 @@ func New(opt Options) (*Cabinet, error) {
 		tr:       stats.New(),
 		embedded: opt.Embedded,
 	}
+	a.ach = achieve.New(achievementGame, achievementList, ctx)
 	a.dip = dipui.New(board.DIPSpec, func(i int) byte {
 		return *[]*byte{&b.DSW1, &b.DSW2, &b.DSW3}[i]
 	}, func(i int, v byte) {

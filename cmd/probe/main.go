@@ -72,6 +72,9 @@ func main() {
 						b.P1 &^= board.JoyRight
 					}
 				}
+				if os.Getenv("HOLDLIVES") != "" && frame > 800 {
+					b.SpriteRAM[0][0x278] = 3
+				}
 				b.RunFrame()
 			}
 			fmt.Printf("F%d ", frame)
