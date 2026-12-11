@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/darkuni/kicker-arcade-recomp/internal/hiscore"
 	"image"
 	"os"
 	"path/filepath"
@@ -58,6 +59,7 @@ type Cabinet struct {
 	pad    padTracker
 	ring   *ring
 	tr     *stats.Tracker
+	hi     *hiscore.Table // the high-score table, kept between sessions
 	ach    *achieve.Engine
 	run    achRun // this game's achievement progress
 
@@ -270,6 +272,7 @@ func (a *Cabinet) Update() error {
 	a.ring.write(a.b.DrainSamples())
 	a.tr.Frame()
 	a.updateAchievements()
+	a.hi.Frame()
 	a.frames++
 	if a.toastT > 0 {
 		a.toastT--
@@ -503,6 +506,14 @@ func New(opt Options) (*Cabinet, error) {
 		embedded: opt.Embedded,
 	}
 	a.ach = achieve.New(achievementGame, achievementList, ctx)
+	{
+		mem := a.b.SpriteRAM[0][:] // MAME hiscore.dat's kicker entry
+		a.hi = hiscore.New("kicker",
+			hiscore.Region{Mem: mem, Off: 0x2f1, Len: 0x2, Start: 0x02, End: 0x58},
+			hiscore.Region{Mem: mem, Off: 0x2f3, Len: 0x1, Start: 0x00, End: 0x00},
+			hiscore.Region{Mem: mem, Off: 0x300, Len: 0x3e, Start: 0x1d, End: 0x01},
+			hiscore.Region{Mem: mem, Off: 0x33e, Len: 0x2, Start: 0x00, End: 0x00})
+	}
 	a.dip = dipui.New(board.DIPSpec, func(i int) byte {
 		return *[]*byte{&b.DSW1, &b.DSW2, &b.DSW3}[i]
 	}, func(i int, v byte) {
